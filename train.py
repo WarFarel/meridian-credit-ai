@@ -1,145 +1,174 @@
 import json
-from pathlib import Path
+import os
 import joblib
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import shap
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
-    brier_score_loss,
-    classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
     recall_score,
     roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from preprocess import RANDOM_SEED, load_dataset, make_preprocessing_pipeline
+from preprocess import engineer_features
 
-# Declared design constraint: minimum 75% recall on defaults on validation data
-RECALL_FLOOR = 0.75
+# 1. Load dataset and create engineered financial ratios
+df = pd.read_csv("credit_data.csv")
+df = engineer_features(df)
 
+TARGET = "default_24m"
+drop_cols = [c for c in [TARGET, "applicant_id"] if c in df.columns]
 
-def pick_threshold_for_recall(y_true, y_probs, target_recall: float) -> float:
-    """Finds the highest probability cutoff that still achieves target_recall."""
-    best_t = 0.50
-    for t in np.linspace(0.05, 0.95, 181):
-        preds = (y_probs >= t).astype(int)
-        if recall_score(y_true, preds) >= target_recall:
-            best_t = float(t)
-    return best_t
+X = df.drop(columns=drop_cols)
+y = df[TARGET]
 
+# Keep an 80/20 stratified split so default rate stays balanced in train & test
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
 
-def audit_fairness(prot_df: pd.DataFrame, y_true: pd.Series, y_pred: np.ndarray):
-    """Checks approval rates and wrongful-decline (FPR) rates across protected groups."""
-    results = {}
-    for col in ["sex", "marital_status", "age_band"]:
-        group_rows = []
-        for grp, idx in prot_df.groupby(col, observed=False).groups.items():
-            pos = prot_df.index.get_indexer(idx)
-            g_true = y_true.iloc[pos]
-            g_pred = y_pred[pos]
-            good_payers = g_true == 0
-            fpr = float((g_pred[good_payers] == 1).mean()) if good_payers.sum() > 0 else np.nan
-            group_rows.append({
-                "group": str(grp),
-                "count": int(len(pos)),
-                "actual_default_pct": round(float(g_true.mean()) * 100, 1),
-                "approval_rate_pct": round(float((g_pred == 0).mean()) * 100, 1),
-                "wrongful_decline_fpr_pct": round(fpr * 100, 1),
-            })
-        results[col] = group_rows
-    return results
+# 2. Build preprocessing steps (impute missing values, scale numbers, one-hot encode categories)
+num_cols = X.select_dtypes(include=["int64", "float64"]).columns.tolist()
+cat_cols = X.select_dtypes(include=["object", "category"]).columns.tolist()
 
+preprocessor = ColumnTransformer(
+    transformers=[
+        (
+            "num",
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="median")),
+                ("scaler", StandardScaler()),
+            ]),
+            num_cols,
+        ),
+        (
+            "cat",
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+            ]),
+            cat_cols,
+        ),
+    ]
+)
 
-def main():
-    X_train, X_test, y_train, y_test, prot_train, prot_test = load_dataset()
+# 3. Compare two different model architectures
+models = {
+    "Logistic Regression (Baseline)": LogisticRegression(
+        max_iter=1000, class_weight="balanced", random_state=42
+    ),
+    "Gradient Boosted Trees (Primary)": HistGradientBoostingClassifier(
+        max_iter=200, learning_rate=0.05, max_depth=5, random_state=42
+    ),
+}
 
-    # Hold out a validation slice from X_train to tune threshold without touching X_test
-    X_tr, X_val, y_tr, y_val = train_test_split(
-        X_train, y_train, test_size=0.20, stratify=y_train, random_state=RANDOM_SEED
-    )
+THRESHOLD = 0.35
+comparison_rows = []
+trained_models = {}
 
-    # 1. Baseline comparison: Logistic Regression (needs scaled numeric features)
-    lr_model = Pipeline([
-        ("prep", make_preprocessing_pipeline(scale_numeric=True)),
-        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=RANDOM_SEED)),
+print("\n=== 1. MODEL ARCHITECTURE COMPARISON ===")
+for name, clf in models.items():
+    pipe = Pipeline([
+        ("prep", preprocessor),
+        ("clf", clf),
     ])
-    lr_model.fit(X_tr, y_tr)
-    lr_val_probs = lr_model.predict_proba(X_val)[:, 1]
+    pipe.fit(X_train, y_train)
+    trained_models[name] = pipe
 
-    # 2. Primary model: LightGBM (tree splits are scale-invariant)
-    lgb_model = Pipeline([
-        ("prep", make_preprocessing_pipeline(scale_numeric=False)),
-        ("clf", lgb.LGBMClassifier(
-            n_estimators=250,
-            learning_rate=0.04,
-            num_leaves=31,
-            class_weight="balanced",
-            random_state=RANDOM_SEED,
-            verbose=-1,
-        )),
-    ])
-    lgb_model.fit(X_tr, y_tr)
-    lgb_val_probs = lgb_model.predict_proba(X_val)[:, 1]
+    probs = pipe.predict_proba(X_test)[:, 1]
+    preds = (probs >= THRESHOLD).astype(int)
 
-    print("--- Validation Comparison ---")
-    print(f"Logistic Regression | ROC-AUC: {roc_auc_score(y_val, lr_val_probs):.4f} | PR-AUC: {average_precision_score(y_val, lr_val_probs):.4f}")
-    print(f"LightGBM            | ROC-AUC: {roc_auc_score(y_val, lgb_val_probs):.4f} | PR-AUC: {average_precision_score(y_val, lgb_val_probs):.4f}")
+    comparison_rows.append({
+        "Architecture": name,
+        "ROC-AUC": round(roc_auc_score(y_test, probs), 4),
+        "PR-AUC": round(average_precision_score(y_test, probs), 4),
+        "Default Recall": round(recall_score(y_test, preds), 4),
+        "Precision": round(precision_score(y_test, preds), 4),
+        "F1 Score": round(f1_score(y_test, preds), 4),
+    })
 
-    threshold = pick_threshold_for_recall(y_val, lgb_val_probs, RECALL_FLOOR)
+comparison_df = pd.DataFrame(comparison_rows)
+print(comparison_df.to_string(index=False))
 
-    # Retrain on full training set (4,800 rows) before single test evaluation
-    lgb_model.fit(X_train, y_train)
-    lr_model.fit(X_train, y_train)
+# Select the Gradient Boosted Trees model as our final production model
+best_name = "Gradient Boosted Trees (Primary)"
+best_model = trained_models[best_name]
+test_probs = best_model.predict_proba(X_test)[:, 1]
+test_preds = (test_probs >= THRESHOLD).astype(int)
 
-    test_probs = lgb_model.predict_proba(X_test)[:, 1]
-    test_preds = (test_probs >= threshold).astype(int)
+# 4. Bias & Fairness Audit across sensitive groups (Residency Status & UK Region)
+print("\n=== 2. BIAS & FAIRNESS AUDIT (TEST SET) ===")
 
-    print(f"\n--- Held-Out Test Set Results (Threshold = {threshold:.3f}) ---")
-    print(f"Baseline LR ROC-AUC:   {roc_auc_score(y_test, lr_model.predict_proba(X_test)[:, 1]):.4f}")
-    print(f"LightGBM ROC-AUC:      {roc_auc_score(y_test, test_probs):.4f}")
-    print(f"LightGBM PR-AUC:       {average_precision_score(y_test, test_probs):.4f}")
-    print(f"LightGBM Brier Score:  {brier_score_loss(y_test, test_probs):.4f}")
-    print("\nConfusion Matrix:")
-    print(confusion_matrix(y_test, test_preds))
-    print("\nClassification Report:")
-    print(classification_report(y_test, test_preds, target_names=["Approve (0)", "Decline (1)"]))
-
-    # Fairness audit
-    fairness = audit_fairness(prot_test, y_test, test_preds)
-    print("\n--- Fairness Audit ---")
-    for attr, rows in fairness.items():
-        print(f"\n[{attr}]")
-        print(pd.DataFrame(rows).to_string(index=False))
-
-    # Fit SHAP explainer and save artifacts for app.py
-    feature_names = list(
-        lgb_model.named_steps["prep"].named_steps["encode"].get_feature_names_out()
-    )
-    explainer = shap.TreeExplainer(lgb_model.named_steps["clf"])
-
-    out_dir = Path("model_artifacts")
-    out_dir.mkdir(exist_ok=True)
-    joblib.dump(lgb_model, out_dir / "credit_model.joblib")
-    joblib.dump(explainer, out_dir / "shap_explainer.joblib")
-
-    with open(out_dir / "metadata.json", "w") as f:
-        json.dump(
-            {
-                "threshold": threshold,
-                "recall_floor": RECALL_FLOOR,
-                "feature_names": feature_names,
-                "fairness_audit": fairness,
-            },
-            f,
-            indent=2,
-        )
-    print("\nSaved model artifacts to ./model_artifacts/")
+audit_df = X_test.copy()
+audit_df["actual_default"] = y_test.values
+audit_df["predicted_decline"] = test_preds
 
 
-if __name__ == "__main__":
-    main()
+def run_fairness_audit(df_eval, group_col):
+    rows = []
+    for group_val, sub in df_eval.groupby(group_col):
+        if len(sub) < 15:
+            continue
+        tn, fp, fn, tp = confusion_matrix(
+            sub["actual_default"], sub["predicted_decline"], labels=[0, 1]
+        ).ravel()
+
+        approval_rate = (sub["predicted_decline"] == 0).mean()
+        # False Positive Rate = good applicants wrongly declined
+        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
+        # True Positive Rate = actual defaulters correctly caught
+        tpr = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+
+        rows.append({
+            "Group": group_val,
+            "Count": len(sub),
+            "Approval Rate": round(approval_rate, 3),
+            "Wrongly Declined (FPR)": round(fpr, 3),
+            "Defaults Caught (TPR)": round(tpr, 3),
+        })
+
+    result = pd.DataFrame(rows)
+    max_app = result["Approval Rate"].max()
+    result["Disparate Impact Ratio"] = (result["Approval Rate"] / max_app).round(3)
+    return result
+
+
+residency_fairness = run_fairness_audit(audit_df, "residency_status")
+print("\n--- Fairness by Residency Status ---")
+print(residency_fairness.to_string(index=False))
+
+region_fairness = run_fairness_audit(audit_df, "region")
+print("\n--- Fairness by UK Region ---")
+print(region_fairness.to_string(index=False))
+
+# 5. Save model, SHAP explainer, and metadata for the Gradio web app
+os.makedirs("model_artifacts", exist_ok=True)
+joblib.dump(best_model, "model_artifacts/credit_model.joblib")
+
+explainer = shap.TreeExplainer(best_model.named_steps["clf"])
+joblib.dump(explainer, "model_artifacts/shap_explainer.joblib")
+
+feature_names = best_model.named_steps["prep"].get_feature_names_out().tolist()
+metadata = {
+    "selected_model": best_name,
+    "threshold": THRESHOLD,
+    "feature_names": feature_names,
+    "architecture_comparison": comparison_rows,
+    "fairness_residency": residency_fairness.to_dict(orient="records"),
+    "fairness_region": region_fairness.to_dict(orient="records"),
+}
+
+with open("model_artifacts/metadata.json", "w") as f:
+    json.dump(metadata, f, indent=2)
+
+print("\nSaved trained model, SHAP explainer, and fairness audit to model_artifacts/.")
