@@ -17,13 +17,14 @@ Machine learning credit-risk prototype and dual-audience explanation system buil
    source venv/bin/activate
 
 2. Run the python requirements to download all the applications.
-   python -m pip install -r requirements.txt
 
-3. Run the preprocessing command to preprocess the data.
-   python preprocess.py
+   `python -m pip install -r requirements.txt`
 
-4. Run the command to train the AI algorithms
-   python train.py
+4. Run the preprocessing command to preprocess the data.
+   `python preprocess.py`
 
-5. Run the application command that will open the local application on a web adress IP.
-   python app.py
+5. Run the command to train the AI algorithms
+   `python train.py`
+
+6. Run the application command that will open the local application on a web adress IP.
+   `python app.py`
