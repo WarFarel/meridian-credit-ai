@@ -1,12 +1,9 @@
 import json
 import os
 import joblib
-import numpy as np
 import pandas as pd
 import shap
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.impute import SimpleImputer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score,
@@ -18,73 +15,38 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from preprocess import engineer_features
+from preprocess import TARGET_COL, make_preprocessing_pipeline
 
-# 1. Load dataset and create engineered financial ratios
-df = pd.read_csv("credit_data.csv")
-df = engineer_features(df)
-
-TARGET = "default_24m"
-drop_cols = [c for c in [TARGET, "applicant_id"] if c in df.columns]
+# 1. Load dataset and do an 80/20 split
+df = pd.read_csv("data/creditsense_applications.csv")
+drop_cols = [c for c in [TARGET_COL, "applicant_id"] if c in df.columns]
 
 X = df.drop(columns=drop_cols)
-y = df[TARGET]
+y = df[TARGET_COL]
 
-# Keep an 80/20 stratified split so default rate stays balanced in train & test
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
 
-# 2. Build preprocessing steps (impute missing values, scale numbers, one-hot encode categories)
-num_cols = X.select_dtypes(include=["int64", "float64"]).columns.tolist()
-cat_cols = X.select_dtypes(include=["object", "category"]).columns.tolist()
-
-preprocessor = ColumnTransformer(
-    transformers=[
-        (
-            "num",
-            Pipeline([
-                ("imputer", SimpleImputer(strategy="median")),
-                ("scaler", StandardScaler()),
-            ]),
-            num_cols,
-        ),
-        (
-            "cat",
-            Pipeline([
-                ("imputer", SimpleImputer(strategy="most_frequent")),
-                ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-            ]),
-            cat_cols,
-        ),
-    ]
-)
-
-# 3. Compare two different model architectures
+# 2. Compare two basic, classic models: Logistic Regression vs. Random Forest
 models = {
-    "Logistic Regression (Baseline)": LogisticRegression(
-        max_iter=1000, class_weight="balanced", random_state=42
-    ),
-    "Gradient Boosted Trees (Primary)": HistGradientBoostingClassifier(
-        max_iter=200, learning_rate=0.05, max_depth=5, random_state=42
-    ),
+    "Logistic Regression": Pipeline([
+        ("prep", make_preprocessing_pipeline(scale_numeric=True)),
+        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)),
+    ]),
+    "Random Forest": Pipeline([
+        ("prep", make_preprocessing_pipeline(scale_numeric=False)),
+        ("clf", RandomForestClassifier(n_estimators=100, max_depth=8, class_weight="balanced", random_state=42)),
+    ]),
 }
 
 THRESHOLD = 0.35
 comparison_rows = []
-trained_models = {}
 
 print("\n=== 1. MODEL ARCHITECTURE COMPARISON ===")
-for name, clf in models.items():
-    pipe = Pipeline([
-        ("prep", preprocessor),
-        ("clf", clf),
-    ])
+for name, pipe in models.items():
     pipe.fit(X_train, y_train)
-    trained_models[name] = pipe
-
     probs = pipe.predict_proba(X_test)[:, 1]
     preds = (probs >= THRESHOLD).astype(int)
 
@@ -100,13 +62,13 @@ for name, clf in models.items():
 comparison_df = pd.DataFrame(comparison_rows)
 print(comparison_df.to_string(index=False))
 
-# Select the Gradient Boosted Trees model as our final production model
-best_name = "Gradient Boosted Trees (Primary)"
-best_model = trained_models[best_name]
+# Select Random Forest as the final model
+best_name = "Random Forest"
+best_model = models[best_name]
 test_probs = best_model.predict_proba(X_test)[:, 1]
 test_preds = (test_probs >= THRESHOLD).astype(int)
 
-# 4. Bias & Fairness Audit across sensitive groups (Residency Status & UK Region)
+# 3. Bias & Fairness Audit across Residency Status & UK Region
 print("\n=== 2. BIAS & FAIRNESS AUDIT (TEST SET) ===")
 
 audit_df = X_test.copy()
@@ -124,9 +86,7 @@ def run_fairness_audit(df_eval, group_col):
         ).ravel()
 
         approval_rate = (sub["predicted_decline"] == 0).mean()
-        # False Positive Rate = good applicants wrongly declined
         fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        # True Positive Rate = actual defaulters correctly caught
         tpr = tp / (tp + fn) if (tp + fn) > 0 else 0.0
 
         rows.append({
@@ -151,14 +111,19 @@ region_fairness = run_fairness_audit(audit_df, "region")
 print("\n--- Fairness by UK Region ---")
 print(region_fairness.to_string(index=False))
 
-# 5. Save model, SHAP explainer, and metadata for the Gradio web app
+# 4. Save model, SHAP explainer, and metadata for app.py
 os.makedirs("model_artifacts", exist_ok=True)
 joblib.dump(best_model, "model_artifacts/credit_model.joblib")
 
 explainer = shap.TreeExplainer(best_model.named_steps["clf"])
 joblib.dump(explainer, "model_artifacts/shap_explainer.joblib")
 
-feature_names = best_model.named_steps["prep"].get_feature_names_out().tolist()
+X_sample_transformed = best_model.named_steps["prep"].transform(X_train.iloc[:5])
+try:
+    feature_names = best_model.named_steps["prep"].get_feature_names_out().tolist()
+except Exception:
+    feature_names = [f"feature_{i}" for i in range(X_sample_transformed.shape[1])]
+
 metadata = {
     "selected_model": best_name,
     "threshold": THRESHOLD,
@@ -171,4 +136,4 @@ metadata = {
 with open("model_artifacts/metadata.json", "w") as f:
     json.dump(metadata, f, indent=2)
 
-print("\nSaved trained model, SHAP explainer, and fairness audit to model_artifacts/.")
+print("\nSaved Random Forest model, SHAP explainer, and dashboard metrics to model_artifacts/.")
