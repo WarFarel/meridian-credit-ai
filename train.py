@@ -41,7 +41,7 @@ models = {
     ]),
 }
 
-THRESHOLD = 0.35
+THRESHOLD = 0.40
 comparison_rows = []
 
 print("\n=== 1. MODEL ARCHITECTURE COMPARISON ===")
