@@ -119,10 +119,36 @@ explainer = shap.TreeExplainer(best_model.named_steps["clf"])
 joblib.dump(explainer, "model_artifacts/shap_explainer.joblib")
 
 X_sample_transformed = best_model.named_steps["prep"].transform(X_train.iloc[:5])
-try:
-    feature_names = best_model.named_steps["prep"].get_feature_names_out().tolist()
-except Exception:
-    feature_names = [f"feature_{i}" for i in range(X_sample_transformed.shape[1])]
+
+
+def get_encoded_feature_names(prep_step, fallback_count):
+    try:
+        return list(prep_step.get_feature_names_out())
+    except Exception:
+        pass
+    try:
+        # Unwrap inner ColumnTransformer if prep_step is a Pipeline
+        col_trans = prep_step.steps[-1][1] if hasattr(prep_step, "steps") else prep_step
+        if hasattr(col_trans, "get_feature_names_out"):
+            return list(col_trans.get_feature_names_out())
+        names = []
+        for trans_name, trans, cols in col_trans.transformers_:
+            if trans_name == "remainder" and trans == "drop":
+                continue
+            if hasattr(trans, "get_feature_names_out"):
+                names.extend(trans.get_feature_names_out(cols))
+            else:
+                names.extend(list(cols))
+        if len(names) == fallback_count:
+            return names
+    except Exception:
+        pass
+    return [f"feature_{i}" for i in range(fallback_count)]
+
+
+feature_names = get_encoded_feature_names(
+    best_model.named_steps["prep"], X_sample_transformed.shape[1]
+)
 
 metadata = {
     "selected_model": best_name,
@@ -136,4 +162,4 @@ metadata = {
 with open("model_artifacts/metadata.json", "w") as f:
     json.dump(metadata, f, indent=2)
 
-print("\nSaved Random Forest model, SHAP explainer, and dashboard metrics to model_artifacts/.")
+print(f"\nSaved {best_name} model ({len(feature_names)} named features), SHAP explainer, and dashboard metrics to model_artifacts/.")

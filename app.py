@@ -1,6 +1,7 @@
 import json
 import gradio as gr
 import joblib
+import numpy as np
 import pandas as pd
 
 # Load saved model, SHAP explainer, and metadata
@@ -11,8 +12,34 @@ with open("model_artifacts/metadata.json") as f:
     meta = json.load(f)
 
 THRESHOLD = meta["threshold"]
-FEATURE_NAMES = meta["feature_names"]
-SELECTED_MODEL = meta.get("selected_model", "Gradient Boosted Trees (Primary)")
+SELECTED_MODEL = meta.get("selected_model", "Random Forest")
+
+
+def extract_feature_names(pipeline, meta_names):
+    """Retrieve real encoded feature names from metadata or directly from the ColumnTransformer."""
+    if meta_names and not str(meta_names[0]).lower().startswith("feature"):
+        return list(meta_names)
+    try:
+        prep = pipeline.named_steps["prep"]
+        col_trans = prep.steps[-1][1] if hasattr(prep, "steps") else prep
+        if hasattr(col_trans, "get_feature_names_out"):
+            return list(col_trans.get_feature_names_out())
+        names = []
+        for trans_name, trans, cols in col_trans.transformers_:
+            if trans_name == "remainder" and trans == "drop":
+                continue
+            if hasattr(trans, "get_feature_names_out"):
+                names.extend(trans.get_feature_names_out(cols))
+            else:
+                names.extend(list(cols))
+        if names:
+            return names
+    except Exception:
+        pass
+    return list(meta_names)
+
+
+FEATURE_NAMES = extract_feature_names(model, meta.get("feature_names", []))
 
 # Load tables for the Model & Fairness Dashboard
 arch_df = pd.DataFrame(meta.get("architecture_comparison", []))
@@ -81,19 +108,26 @@ def check_application(
     # Flag borderline cases (within +/- 5% of cutoff) for human review
     is_borderline = abs(risk_prob - THRESHOLD) <= 0.05
 
-    # Compute SHAP values for local explainability
+    # Compute SHAP values for local explainability (handles 2D, 3D Random Forest, and list outputs)
     X_encoded = model.named_steps["prep"].transform(data)
-    shap_values = explainer.shap_values(X_encoded)
-    if isinstance(shap_values, list):
-        shap_values = shap_values[1]
+    raw_shap = explainer.shap_values(X_encoded)
+    if isinstance(raw_shap, list):
+        shap_vals = np.asarray(raw_shap[1])[0]
+    else:
+        raw_shap = np.asarray(raw_shap)
+        if raw_shap.ndim == 3:
+            shap_vals = raw_shap[0, :, 1]
+        else:
+            shap_vals = raw_shap[0]
 
-    feature_impacts = list(zip(FEATURE_NAMES, shap_values[0]))
+    names = FEATURE_NAMES if len(FEATURE_NAMES) == len(shap_vals) else [f"Feature {i}" for i in range(len(shap_vals))]
+    feature_impacts = [(name, float(score)) for name, score in zip(names, shap_vals)]
     feature_impacts.sort(key=lambda item: abs(item[1]), reverse=True)
 
     shap_table = pd.DataFrame([
         {
             "Feature": name.split("__")[-1].replace("_", " ").title(),
-            "SHAP Score": round(float(score), 4),
+            "SHAP Score": round(score, 4),
             "Impact": "Increases Risk" if score > 0 else "Lowers Risk",
         }
         for name, score in feature_impacts[:6]
@@ -141,12 +175,12 @@ def check_application(
 
 
 def explain_threshold(sim_thresh):
-    if sim_thresh < 0.25:
+    if sim_thresh < 0.30:
         stance = "Ultra-Conservative (Strict)"
         tradeoff = "Catches almost all potential defaults, but rejects many creditworthy applicants (higher False Positive Rate)."
-    elif sim_thresh <= 0.40:
-        stance = "Balanced Risk Policy (Production Setting: 0.35)"
-        tradeoff = "Prioritises catching costly defaults while keeping approval rates fair across UK applicants."
+    elif sim_thresh <= 0.50:
+        stance = f"Balanced Risk & Fairness Policy (Production Setting: {THRESHOLD:.2f})"
+        tradeoff = "Prioritises catching costly defaults while keeping approval rates fair across UK regions and residency groups."
     else:
         stance = "Growth / Lenient Lending"
         tradeoff = "Approves more applicants and increases revenue, but exposes Meridian Credit to higher default losses."
@@ -166,11 +200,7 @@ theme = gr.themes.Soft(
     body_text_color_dark="#f5f5f5",
 )
 
-with gr.Blocks(
-    title="Meridian Credit Risk & Governance Portal",
-    theme=theme,
-    js="() => { document.body.classList.add('dark'); }",
-) as demo:
+with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
     gr.Markdown("# Meridian Credit — Loan Risk, Explainability & Governance Portal")
     gr.Markdown(
         f"**Active Model:** `{SELECTED_MODEL}` | **Decision Cutoff:** `{THRESHOLD:.0%}` | "
@@ -252,7 +282,7 @@ with gr.Blocks(
         with gr.Tab("2. Model & Fairness Dashboard"):
             gr.Markdown("## Model Architecture Comparison & Governance Audit")
             gr.Markdown(
-                "This dashboard shows why **Gradient Boosted Trees** was selected over a linear baseline, "
+                "This dashboard shows why **Random Forest** was selected over a linear baseline, "
                 "alongside our **Bias & Fairness Audit** across UK regions and residency groups."
             )
 
@@ -265,7 +295,7 @@ with gr.Blocks(
             gr.Markdown("### A. Multi-Architecture Benchmark (Held-Out Test Set)")
             gr.Markdown(
                 "We evaluated **Logistic Regression** (traditional banking linear baseline) against "
-                "**HistGradientBoostingClassifier** (non-linear tree ensemble). Gradient Boosted Trees achieved higher "
+                "**Random Forest** (non-linear tree ensemble). Random Forest achieved higher "
                 "ROC-AUC and PR-AUC by capturing interactions between debt load, employment type, and cash buffers."
             )
             gr.Dataframe(value=arch_df, label="Architecture Comparison Metrics", interactive=False)
@@ -287,10 +317,10 @@ with gr.Blocks(
 
             gr.Markdown(
                 "### D. Regulatory Compliance & Human-in-the-Loop Controls\n"
-                "- **Automated Borderline Escalation:** Any application within `±5%` of the `35%` decision threshold is automatically flagged for human underwriter review.\n"
+                f"- **Automated Borderline Escalation:** Any application within `±5%` of the `{THRESHOLD:.0%}` decision threshold is automatically flagged for human underwriter review.\n"
                 "- **Right to Explanation (EU AI Act Art. 86 & UK GDPR Art. 22):** Every decline generates top-3 plain-English SHAP reasons rather than an opaque credit score.\n"
                 "- **Concept Drift Monitoring:** In production, Meridian Credit tracks quarterly PSI (Population Stability Index) and retrains on fresh repayment outcomes."
             )
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(theme=theme, js="() => { document.body.classList.add('dark'); }")
