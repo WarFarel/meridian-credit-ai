@@ -17,7 +17,7 @@ Machine learning credit-risk prototype and dual-audience explanation system buil
    source venv/bin/activate
 
 2. Run the python requirements to download all the applications.
-```bash
+
    `python -m pip install -r requirements.txt`
 
 4. Run the preprocessing command to preprocess the data.
