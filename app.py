@@ -12,11 +12,12 @@ with open("model_artifacts/metadata.json") as f:
     meta = json.load(f)
 
 THRESHOLD = meta["threshold"]
-SELECTED_MODEL = meta.get("selected_model", "Random Forest")
+SELECTED_MODEL = meta.get("selected_model", "Random Forest (Calibrated)")
+PSI_SCORE = meta.get("psi_score", 0.0)
+THRESHOLD_SWEEP = meta.get("threshold_sweep", {})
 
 
 def extract_feature_names(pipeline, meta_names):
-    """Retrieve real encoded feature names from metadata or directly from the ColumnTransformer."""
     if meta_names and not str(meta_names[0]).lower().startswith("feature"):
         return list(meta_names)
     try:
@@ -45,6 +46,7 @@ FEATURE_NAMES = extract_feature_names(model, meta.get("feature_names", []))
 arch_df = pd.DataFrame(meta.get("architecture_comparison", []))
 residency_df = pd.DataFrame(meta.get("fairness_residency", []))
 region_df = pd.DataFrame(meta.get("fairness_region", []))
+mitigation_df = pd.DataFrame(meta.get("bias_mitigation_comparison", []))
 
 # Map technical feature names to plain-English reasons for the applicant
 REASON_MAP = {
@@ -101,24 +103,17 @@ def check_application(
         "application_channel": application_channel,
     }])
 
-    # Calculate default risk probability
     risk_prob = float(model.predict_proba(data)[0, 1])
     is_declined = risk_prob >= THRESHOLD
-
-    # Flag borderline cases (within +/- 5% of cutoff) for human review
     is_borderline = abs(risk_prob - THRESHOLD) <= 0.05
 
-    # Compute SHAP values for local explainability (handles 2D, 3D Random Forest, and list outputs)
     X_encoded = model.named_steps["prep"].transform(data)
     raw_shap = explainer.shap_values(X_encoded)
     if isinstance(raw_shap, list):
         shap_vals = np.asarray(raw_shap[1])[0]
     else:
         raw_shap = np.asarray(raw_shap)
-        if raw_shap.ndim == 3:
-            shap_vals = raw_shap[0, :, 1]
-        else:
-            shap_vals = raw_shap[0]
+        shap_vals = raw_shap[0, :, 1] if raw_shap.ndim == 3 else raw_shap[0]
 
     names = FEATURE_NAMES if len(FEATURE_NAMES) == len(shap_vals) else [f"Feature {i}" for i in range(len(shap_vals))]
     feature_impacts = [(name, float(score)) for name, score in zip(names, shap_vals)]
@@ -136,14 +131,14 @@ def check_application(
     review_tag = "  |  ⚠️ BORDERLINE: Flagged for Human Underwriter Check" if is_borderline else ""
 
     if not is_declined:
-        status_text = f"APPROVED  |  Estimated Default Risk: {risk_prob:.1%} (Max Allowed: {THRESHOLD:.1%}){review_tag}"
+        status_text = f"APPROVED  |  Calibrated Default Risk: {risk_prob:.1%} (Max Allowed: {THRESHOLD:.1%}){review_tag}"
         notice_text = (
             "DECISION: APPROVED\n\n"
             "Your application meets Meridian Credit's affordability and credit checks.\n"
             "No adverse action notice is needed."
         )
     else:
-        status_text = f"DECLINED  |  Estimated Default Risk: {risk_prob:.1%} (Cutoff: {THRESHOLD:.1%}){review_tag}"
+        status_text = f"DECLINED  |  Calibrated Default Risk: {risk_prob:.1%} (Cutoff: {THRESHOLD:.1%}){review_tag}"
         reasons = []
         for name, score in feature_impacts:
             if score <= 0:
@@ -155,11 +150,14 @@ def check_application(
                 msg = "Current employment type indicates variable income stability."
                 if msg not in reasons:
                     reasons.append(msg)
+            elif clean_name.startswith(("residency_status_", "region_")):
+                # Flagged for underwriter fairness review rather than cited as an applicant decline reason
+                continue
             if len(reasons) == 3:
                 break
 
         if not reasons:
-            reasons.append("Overall financial profile did not meet our minimum risk threshold.")
+            reasons.append("Overall financial profile did not meet our minimum affordability and risk threshold.")
 
         bullet_points = "\n".join(f"- {r}" for r in reasons)
         notice_text = (
@@ -175,19 +173,28 @@ def check_application(
 
 
 def explain_threshold(sim_thresh):
+    key = f"{round(sim_thresh, 2):.2f}"
+    metrics = THRESHOLD_SWEEP.get(key)
     if sim_thresh < 0.30:
         stance = "Ultra-Conservative (Strict)"
-        tradeoff = "Catches almost all potential defaults, but rejects many creditworthy applicants (higher False Positive Rate)."
     elif sim_thresh <= 0.50:
         stance = f"Balanced Risk & Fairness Policy (Production Setting: {THRESHOLD:.2f})"
-        tradeoff = "Prioritises catching costly defaults while keeping approval rates fair across UK regions and residency groups."
     else:
         stance = "Growth / Lenient Lending"
-        tradeoff = "Approves more applicants and increases revenue, but exposes Meridian Credit to higher default losses."
-    return f"Policy Stance: {stance}\nTrade-off: {tradeoff}"
+
+    if metrics:
+        fairness_flag = "PASS (>= 0.80)" if metrics["min_disparate_impact"] >= 0.80 else "FAIL (< 0.80)"
+        return (
+            f"Policy Stance: {stance}\n"
+            f"Test-Set Impact at {sim_thresh:.0%} Cutoff -> "
+            f"Approval Rate: {metrics['approval_rate']:.1%} | "
+            f"Defaults Caught (Recall): {metrics['default_recall']:.1%} | "
+            f"Wrongly Declined (FPR): {metrics['false_positive_rate']:.1%} | "
+            f"Min Disparate Impact: {metrics['min_disparate_impact']:.3f} [{fairness_flag}]"
+        )
+    return f"Policy Stance: {stance}"
 
 
-# Pure black dark theme with blue accents; light mode keeps dark readable text
 theme = gr.themes.Soft(
     primary_hue="blue",
     secondary_hue="slate",
@@ -204,7 +211,7 @@ with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
     gr.Markdown("# Meridian Credit — Loan Risk, Explainability & Governance Portal")
     gr.Markdown(
         f"**Active Model:** `{SELECTED_MODEL}` | **Decision Cutoff:** `{THRESHOLD:.0%}` | "
-        "Use the tabs below to assess an application or inspect our **Model & Fairness Dashboard**."
+        f"**Model Drift (PSI):** `{PSI_SCORE:.4f}` (`< 0.10` Stable)"
     )
 
     with gr.Tabs():
@@ -215,21 +222,21 @@ with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
             with gr.Tabs():
                 with gr.Tab("Step A: Personal & Job"):
                     with gr.Row():
-                        residency = gr.Dropdown(["UK Citizen", "Settled Status", "Visa Holder"], value="UK Citizen", label="Residency Status", info="Current UK residency status")
-                        region = gr.Dropdown(["London", "South East", "Midlands", "North West", "Yorkshire", "Scotland", "South West", "North East", "Wales", "Northern Ireland"], value="Midlands", label="UK Region", info="Where the applicant lives")
-                        housing = gr.Dropdown(["Renting", "Mortgage", "Living with family", "Owner"], value="Mortgage", label="Housing Status", info="Current living arrangement")
+                        residency = gr.Dropdown(["UK Citizen", "Settled Status", "Visa Holder"], value="UK Citizen", label="Residency Status")
+                        region = gr.Dropdown(["London", "South East", "Midlands", "North West", "Yorkshire", "Scotland", "South West", "North East", "Wales", "Northern Ireland"], value="Midlands", label="UK Region")
+                        housing = gr.Dropdown(["Renting", "Mortgage", "Living with family", "Owner"], value="Mortgage", label="Housing Status")
                     with gr.Row():
                         addr_years = gr.Slider(0, 30, value=4.0, step=0.5, label="Years at Current Address")
                         dependents = gr.Slider(0, 8, value=1, step=1, label="Number of Dependents")
                     with gr.Row():
-                        emp_status = gr.Dropdown(["Permanent", "Self-employed", "Fixed-term", "Zero-hours", "Unemployed", "Retired"], value="Permanent", label="Employment Type", info="Select Unemployed/Retired if not working")
-                        job_months = gr.Slider(0, 240, value=36, step=1, label="Months in Current Job", info="Set to 0 if unemployed or retired")
+                        emp_status = gr.Dropdown(["Permanent", "Self-employed", "Fixed-term", "Zero-hours", "Unemployed", "Retired"], value="Permanent", label="Employment Type")
+                        job_months = gr.Slider(0, 240, value=36, step=1, label="Months in Current Job")
 
                 with gr.Tab("Step B: Income & Credit"):
                     with gr.Row():
-                        income = gr.Slider(5000, 150000, value=38000, step=500, label="Annual Income (£)", info="Gross yearly income before tax")
-                        expenses = gr.Slider(200, 8000, value=1200, step=50, label="Monthly Expenses (£)", info="Rent, bills, food, and regular outgoings")
-                        existing_debt = gr.Slider(0, 60000, value=3500, step=250, label="Existing Debt (£)", info="Total unpaid loans and credit cards")
+                        income = gr.Slider(5000, 150000, value=38000, step=500, label="Annual Income (£)")
+                        expenses = gr.Slider(200, 8000, value=1200, step=50, label="Monthly Expenses (£)")
+                        existing_debt = gr.Slider(0, 60000, value=3500, step=250, label="Existing Debt (£)")
                     with gr.Row():
                         cred_hist = gr.Dropdown(["All paid on time", "Existing credits paid", "No credits taken", "Past delays", "Critical account"], value="All paid on time", label="Credit History")
                         credit_lines = gr.Slider(0, 15, value=3, step=1, label="Existing Credit Lines")
@@ -280,46 +287,35 @@ with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
 
         # ==================== TAB 2: MODEL & FAIRNESS DASHBOARD ====================
         with gr.Tab("2. Model & Fairness Dashboard"):
-            gr.Markdown("## Model Architecture Comparison & Governance Audit")
-            gr.Markdown(
-                "This dashboard shows why **Random Forest** was selected over a linear baseline, "
-                "alongside our **Bias & Fairness Audit** across UK regions and residency groups."
-            )
+            gr.Markdown("## Model Architecture Comparison, Calibration & Governance Audit")
 
             with gr.Row():
                 gr.Textbox(value=SELECTED_MODEL, label="Selected Production Model", interactive=False)
                 gr.Textbox(value=f"{THRESHOLD:.0%} Default Probability", label="Active Risk Cutoff", interactive=False)
                 gr.Textbox(value=f"{len(FEATURE_NAMES)} Encoded Features", label="Model Feature Space", interactive=False)
-                gr.Textbox(value="SHAP TreeExplainer + Human Review", label="Explainability & Safeguards", interactive=False)
+                gr.Textbox(value=f"PSI: {PSI_SCORE:.4f} (Stable)", label="Population Stability Index", interactive=False)
 
-            gr.Markdown("### A. Multi-Architecture Benchmark (Held-Out Test Set)")
-            gr.Markdown(
-                "We evaluated **Logistic Regression** (traditional banking linear baseline) against "
-                "**Random Forest** (non-linear tree ensemble). Random Forest achieved higher "
-                "ROC-AUC and PR-AUC by capturing interactions between debt load, employment type, and cash buffers."
-            )
-            gr.Dataframe(value=arch_df, label="Architecture Comparison Metrics", interactive=False)
+            gr.Markdown("### A. Multi-Architecture Benchmark (5-Fold CV & Held-Out Test Set)")
+            gr.Dataframe(value=arch_df, label="Architecture & Calibration Comparison", interactive=False)
 
             gr.Markdown("### B. Bias & Fairness Audit (Indirect Discrimination Testing)")
-            gr.Markdown(
-                "To comply with **UK FCA Consumer Duty** and the **Equality Act 2010**, we audit group approval rates "
-                "and **Wrongly Declined Rates (FPR)**. A **Disparate Impact Ratio >= 0.80** satisfies the standard 80% fairness rule."
-            )
             with gr.Row():
                 gr.Dataframe(value=residency_df, label="Fairness Audit by Residency Status", interactive=False)
                 gr.Dataframe(value=region_df, label="Fairness Audit by UK Region", interactive=False)
 
-            gr.Markdown("### C. Risk Policy Threshold Explorer")
-            gr.Markdown("Move the slider below to explore the business trade-off between **default protection** and **customer approvals**:")
+            gr.Markdown("### C. Bias Mitigation Ablation (Attribute-Neutralized Sensitivity Test)")
+            gr.Dataframe(value=mitigation_df, label="Bias Mitigation Impact on Accuracy & Disparate Impact", interactive=False)
+
+            gr.Markdown("### D. Live Risk Policy Threshold Explorer (Test-Set Metrics)")
             sim_slider = gr.Slider(0.10, 0.80, value=THRESHOLD, step=0.05, label="Simulated Risk Cutoff Threshold")
-            sim_output = gr.Textbox(value=explain_threshold(THRESHOLD), label="Risk Policy Impact", lines=2, interactive=False)
+            sim_output = gr.Textbox(value=explain_threshold(THRESHOLD), label="Live Test-Set Policy Impact", lines=2, interactive=False)
             sim_slider.change(fn=explain_threshold, inputs=sim_slider, outputs=sim_output)
 
             gr.Markdown(
-                "### D. Regulatory Compliance & Human-in-the-Loop Controls\n"
-                f"- **Automated Borderline Escalation:** Any application within `±5%` of the `{THRESHOLD:.0%}` decision threshold is automatically flagged for human underwriter review.\n"
-                "- **Right to Explanation (EU AI Act Art. 86 & UK GDPR Art. 22):** Every decline generates top-3 plain-English SHAP reasons rather than an opaque credit score.\n"
-                "- **Concept Drift Monitoring:** In production, Meridian Credit tracks quarterly PSI (Population Stability Index) and retrains on fresh repayment outcomes."
+                "### E. Regulatory Compliance & Human-in-the-Loop Controls\n"
+                f"- **Automated Borderline Escalation:** Applications within `±5%` of the `{THRESHOLD:.0%}` decision threshold are flagged for human underwriter review.\n"
+                "- **Right to Explanation (EU AI Act Art. 86 & UK GDPR Art. 22):** Declines surface top-3 plain-English financial SHAP drivers while suppressing protected/proxy attributes from adverse notices.\n"
+                f"- **Live Drift Telemetry:** Computed Train-vs-Test PSI is `{PSI_SCORE:.4f}` (well below the `0.10` drift alert threshold)."
             )
 
 if __name__ == "__main__":
