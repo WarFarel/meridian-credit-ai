@@ -32,3 +32,5 @@ Machine learning credit-risk prototype and dual-audience explanation system buil
 8. Run the application command that will open the local application on a web adress IP.
 
     ``python app.py``
+
+*(Note: Because `train.py` imports `make_preprocessing_pipeline` directly from `preprocess.py`, users do not need to run `python preprocess.py` separately before `python train.py`.)*
