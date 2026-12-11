@@ -113,3 +113,33 @@ Table 3C : Attribute-Neutralised Bias Mitigation Comparison
 
 The saved model is constrained RandomForestClassifier intented solely for pre-origantion decision support on UK secure personal loans and out of scope for fully automated rejections without human appeal.
 while test_pipeline.py acts as an automated release gate blocking deployment if recall drops below 0.80 or latency exceeds 200 ms. In production monitoring tracks Population Stability Index (currently PSI = 0.0345  well below the 0.20 drift alert threshold)  weekly approval and human-escalation rates (55.9% baseline approval at 0.40), and quarterly subgroup fairness re-audits as 24-month repayment outcomes mature, with instant rollback to prior .joblib versions if drift alerts trigger.
+
+# 7. Automated Verification And Testing Evidence
+
+1. Automated Verification Suite (Python test_pipeline.py)
+
+   
+   <img width="708" height="136" alt="{074F8460-8DC8-406F-9921-2E716DF62297}" src="https://github.com/user-attachments/assets/7329a84e-c12a-4c40-b675-377ca20bdddd" />
+
+2. Underwriter Technical SHAP Assesment and Stability
+
+   <img width="1911" height="458" alt="{46C917C8-1BCD-40E0-AAA9-3B6B9618B70B}" src="https://github.com/user-attachments/assets/2a5a3a0c-e5ce-4518-ba0f-941632c3ed6a" />
+
+
+3. Plain English Applicant Notice
+
+   <img width="729" height="301" alt="{26C5B240-3B2C-4DF7-BE63-97AF53DB1F89}" src="https://github.com/user-attachments/assets/d4e8d0d4-95a3-439c-abed-3b1ebae045d0" />
+
+4. Governance, Fairness and Drift Dashboard
+
+   <img width="1877" height="293" alt="{EBEFF687-01DC-478B-BE24-CDD1B5255E53}" src="https://github.com/user-attachments/assets/31f594d6-be61-4f3b-ab28-002cf0931c7d" />
+
+   <img width="1909" height="508" alt="{21A6AC78-6E6D-4EDF-81B1-B496B17EAA72}" src="https://github.com/user-attachments/assets/9bab9eb6-8408-4134-9198-f1341597f977" />
+
+   <img width="1895" height="738" alt="{1F70F891-6520-40A5-9429-7E867B3B322E}" src="https://github.com/user-attachments/assets/391d3063-54a3-4043-b27d-64f00bab43c3" />
+
+   <img width="1911" height="436" alt="{00D084E4-7F8D-4E4A-B318-DE89EB439664}" src="https://github.com/user-attachments/assets/c3ab2983-f760-4cb9-af82-53830286d389" />
+
+
+
+
