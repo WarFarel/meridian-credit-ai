@@ -1,190 +1,461 @@
 {
-  "selected_model": "Random Forest",
-  "threshold": 0.35,
+  "selected_model": "Random Forest (Constrained Depth=8)",
+  "threshold": 0.4,
+  "p95_latency_ms": 10.33,
+  "psi_score": 0.0345,
   "feature_names": [
-    "feature_0",
-    "feature_1",
-    "feature_2",
-    "feature_3",
-    "feature_4",
-    "feature_5",
-    "feature_6",
-    "feature_7",
-    "feature_8",
-    "feature_9",
-    "feature_10",
-    "feature_11",
-    "feature_12",
-    "feature_13",
-    "feature_14",
-    "feature_15",
-    "feature_16",
-    "feature_17",
-    "feature_18",
-    "feature_19",
-    "feature_20",
-    "feature_21",
-    "feature_22",
-    "feature_23",
-    "feature_24",
-    "feature_25",
-    "feature_26",
-    "feature_27",
-    "feature_28",
-    "feature_29",
-    "feature_30",
-    "feature_31",
-    "feature_32",
-    "feature_33",
-    "feature_34",
-    "feature_35",
-    "feature_36",
-    "feature_37",
-    "feature_38",
-    "feature_39",
-    "feature_40",
-    "feature_41",
-    "feature_42",
-    "feature_43",
-    "feature_44",
-    "feature_45",
-    "feature_46",
-    "feature_47",
-    "feature_48",
-    "feature_49",
-    "feature_50",
-    "feature_51",
-    "feature_52",
-    "feature_53",
-    "feature_54",
-    "feature_55",
-    "feature_56",
-    "feature_57"
+    "num__num_dependents",
+    "num__months_in_current_job",
+    "num__annual_income_gbp",
+    "num__monthly_expenses_gbp",
+    "num__years_at_current_address",
+    "num__existing_debt_gbp",
+    "num__num_existing_credit_lines",
+    "num__num_late_payments_24m",
+    "num__savings_balance_gbp",
+    "num__loan_amount_gbp",
+    "num__loan_term_months",
+    "num__has_savings_account",
+    "num__has_guarantor",
+    "num__previous_application_declined",
+    "num__debt_to_income_ratio",
+    "num__loan_to_income_ratio",
+    "num__expense_to_income_ratio",
+    "num__affordability_ratio",
+    "num__net_monthly_disposable_gbp",
+    "num__has_no_checking_account",
+    "num__is_thin_credit_file",
+    "num__missingindicator_years_at_current_address",
+    "num__missingindicator_savings_balance_gbp",
+    "ord__residency_status",
+    "ord__credit_history",
+    "oos__clean_checking_tier",
+    "nom__region_London",
+    "nom__region_Midlands",
+    "nom__region_North East",
+    "nom__region_North West",
+    "nom__region_Northern Ireland",
+    "nom__region_Scotland",
+    "nom__region_South East",
+    "nom__region_South West",
+    "nom__region_Wales",
+    "nom__region_Yorkshire",
+    "nom__employment_status_Fixed-term",
+    "nom__employment_status_Permanent",
+    "nom__employment_status_Retired",
+    "nom__employment_status_Self-employed",
+    "nom__employment_status_Unemployed",
+    "nom__employment_status_Zero-hours",
+    "nom__housing_status_Living with family",
+    "nom__housing_status_Mortgage",
+    "nom__housing_status_Owner",
+    "nom__housing_status_Renting",
+    "nom__loan_purpose_Business",
+    "nom__loan_purpose_Car",
+    "nom__loan_purpose_Debt consolidation",
+    "nom__loan_purpose_Education",
+    "nom__loan_purpose_Holiday",
+    "nom__loan_purpose_Home improvement",
+    "nom__loan_purpose_Medical",
+    "nom__loan_purpose_Other",
+    "nom__application_channel_Branch",
+    "nom__application_channel_Broker",
+    "nom__application_channel_Online",
+    "nom__application_channel_Phone"
   ],
   "architecture_comparison": [
     {
-      "Architecture": "Logistic Regression",
-      "ROC-AUC": 0.8194,
-      "PR-AUC": 0.6263,
-      "Default Recall": 0.8795,
-      "Precision": 0.4012,
-      "F1 Score": 0.551
+      "Architecture": "Naive Baseline (Majority Class)",
+      "5-Fold CV ROC-AUC": "0.5000 +/- 0.0000",
+      "5-Fold CV PR-AUC": "0.2554 +/- 0.0004",
+      "5-Fold CV Recall (0.50)": "0.0000 +/- 0.0000"
     },
     {
-      "Architecture": "Random Forest",
-      "ROC-AUC": 0.83,
-      "PR-AUC": 0.649,
-      "Default Recall": 0.8436,
-      "Precision": 0.4317,
-      "F1 Score": 0.5711
+      "Architecture": "Logistic Regression (Linear Baseline)",
+      "5-Fold CV ROC-AUC": "0.8276 +/- 0.0159",
+      "5-Fold CV PR-AUC": "0.6567 +/- 0.0154",
+      "5-Fold CV Recall (0.50)": "0.7520 +/- 0.0221"
+    },
+    {
+      "Architecture": "HistGradientBoosting (Tree Boosting)",
+      "5-Fold CV ROC-AUC": "0.8356 +/- 0.0128",
+      "5-Fold CV PR-AUC": "0.6720 +/- 0.0205",
+      "5-Fold CV Recall (0.50)": "0.5302 +/- 0.0121"
+    },
+    {
+      "Architecture": "Random Forest (Constrained Depth=8)",
+      "5-Fold CV ROC-AUC": "0.8420 +/- 0.0114",
+      "5-Fold CV PR-AUC": "0.6748 +/- 0.0126",
+      "5-Fold CV Recall (0.50)": "0.7039 +/- 0.0176"
+    }
+  ],
+  "constraint_report": [
+    {
+      "Configuration": "Constrained Production RF (max_depth=8, cutoff=0.40)",
+      "Test ROC-AUC": 0.8305,
+      "Test Default Recall": 0.8078,
+      "Test F1 Score": 0.5933,
+      "p95 Single Latency (ms)": 10.33
+    },
+    {
+      "Configuration": "Unconstrained RF (max_depth=None, default 0.50 cutoff)",
+      "Test ROC-AUC": 0.8308,
+      "Test Default Recall": 0.6156,
+      "Test F1 Score": 0.6117,
+      "p95 Single Latency (ms)": 10.33
+    }
+  ],
+  "confusion_matrix": {
+    "True Negatives (Approved, Repaid)": 612,
+    "False Positives (Declined, Would Repay)": 281,
+    "False Negatives (Approved, Defaulted)": 59,
+    "True Positives (Declined, Would Default)": 248,
+    "Test Default Recall": 0.8078,
+    "Test False Positive Rate": 0.3147
+  },
+  "demo_error_cases": {
+    "false_negative_example": {
+      "application_id": "APP-003982",
+      "age_years": 39,
+      "sex": "Female",
+      "marital_status": "Single",
+      "residency_status": "UK Citizen",
+      "num_dependents": 1,
+      "region": "South East",
+      "employment_status": "Permanent",
+      "months_in_current_job": 62,
+      "annual_income_gbp": 19160,
+      "monthly_expenses_gbp": 1000,
+      "housing_status": "Owner",
+      "years_at_current_address": 26.3,
+      "existing_debt_gbp": 4490,
+      "num_existing_credit_lines": 1,
+      "num_late_payments_24m": 2,
+      "credit_history": "Past delays",
+      "has_savings_account": "Yes",
+      "savings_balance_gbp": 580.0,
+      "checking_account_status": "0 to 500 GBP",
+      "loan_amount_gbp": 2000,
+      "loan_term_months": 48,
+      "loan_purpose": "Education",
+      "has_guarantor": "No",
+      "previous_application_declined": "No",
+      "application_channel": "Online",
+      "actual_default": 1,
+      "pred_prob": 0.3496,
+      "pred_decline": 0
+    },
+    "false_positive_example": {
+      "application_id": "APP-004472",
+      "age_years": 43,
+      "sex": "Male",
+      "marital_status": "Married",
+      "residency_status": "UK Citizen",
+      "num_dependents": 1,
+      "region": "North West",
+      "employment_status": "Permanent",
+      "months_in_current_job": 86,
+      "annual_income_gbp": 28680,
+      "monthly_expenses_gbp": 2510,
+      "housing_status": "Renting",
+      "years_at_current_address": 1.8,
+      "existing_debt_gbp": 0,
+      "num_existing_credit_lines": 5,
+      "num_late_payments_24m": 0,
+      "credit_history": "Existing credits paid",
+      "has_savings_account": "No",
+      "savings_balance_gbp": 0.0,
+      "checking_account_status": "0 to 500 GBP",
+      "loan_amount_gbp": 12400,
+      "loan_term_months": 12,
+      "loan_purpose": "Medical",
+      "has_guarantor": "No",
+      "previous_application_declined": "No",
+      "application_channel": "Online",
+      "actual_default": 0,
+      "pred_prob": 0.8164,
+      "pred_decline": 1
+    }
+  },
+  "global_shap_importance": [
+    {
+      "Feature": "net_monthly_disposable_gbp",
+      "Mean |SHAP| (Prob. Scale)": 0.0687,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "affordability_ratio",
+      "Mean |SHAP| (Prob. Scale)": 0.0654,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "expense_to_income_ratio",
+      "Mean |SHAP| (Prob. Scale)": 0.0416,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "debt_to_income_ratio",
+      "Mean |SHAP| (Prob. Scale)": 0.0398,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "num_late_payments_24m",
+      "Mean |SHAP| (Prob. Scale)": 0.0377,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "annual_income_gbp",
+      "Mean |SHAP| (Prob. Scale)": 0.0301,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "credit_history",
+      "Mean |SHAP| (Prob. Scale)": 0.0299,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "existing_debt_gbp",
+      "Mean |SHAP| (Prob. Scale)": 0.0225,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "loan_to_income_ratio",
+      "Mean |SHAP| (Prob. Scale)": 0.0138,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
+    },
+    {
+      "Feature": "months_in_current_job",
+      "Mean |SHAP| (Prob. Scale)": 0.0128,
+      "Top-10 Stability (3 Seeds)": "3/3 subsamples"
     }
   ],
   "fairness_residency": [
     {
       "Group": "Settled Status",
-      "Count": 160,
-      "Approval Rate": 0.438,
-      "Wrongly Declined (FPR)": 0.429,
-      "Defaults Caught (TPR)": 0.875,
-      "Disparate Impact Ratio": 0.85
+      "Size": 160,
+      "Default Rate": "30.0% (48/160)",
+      "Decline Rate": "49.4% (79/160)",
+      "FPR (Wrongly Declined)": "33.0% (37/112)",
+      "FNR (Missed Defaults)": "12.5% (6/48)",
+      "Disparate Impact Ratio": 0.889
     },
     {
       "Group": "UK Citizen",
-      "Count": 940,
-      "Approval Rate": 0.515,
-      "Wrongly Declined (FPR)": 0.372,
-      "Defaults Caught (TPR)": 0.841,
+      "Size": 940,
+      "Default Rate": "24.1% (227/940)",
+      "Decline Rate": "43.1% (405/940)",
+      "FPR (Wrongly Declined)": "31.4% (224/713)",
+      "FNR (Missed Defaults)": "20.3% (46/227)",
       "Disparate Impact Ratio": 1.0
     },
     {
       "Group": "Visa Holder",
-      "Count": 100,
-      "Approval Rate": 0.46,
-      "Wrongly Declined (FPR)": 0.412,
-      "Defaults Caught (TPR)": 0.812,
-      "Disparate Impact Ratio": 0.893
+      "Size": 100,
+      "Default Rate": "32.0% (32/100)",
+      "Decline Rate": "45.0% (45/100)",
+      "FPR (Wrongly Declined)": "29.4% (20/68)",
+      "FNR (Missed Defaults)": "21.9% (7/32)",
+      "Disparate Impact Ratio": 0.966
     }
   ],
   "fairness_region": [
     {
       "Group": "London",
-      "Count": 183,
-      "Approval Rate": 0.59,
-      "Wrongly Declined (FPR)": 0.3,
-      "Defaults Caught (TPR)": 0.767,
+      "Size": 183,
+      "Default Rate": "23.5% (43/183)",
+      "Decline Rate": "35.0% (64/183)",
+      "FPR (Wrongly Declined)": "23.6% (33/140)",
+      "FNR (Missed Defaults)": "27.9% (12/43)",
       "Disparate Impact Ratio": 1.0
     },
     {
       "Group": "Midlands",
-      "Count": 180,
-      "Approval Rate": 0.494,
-      "Wrongly Declined (FPR)": 0.409,
-      "Defaults Caught (TPR)": 0.814,
-      "Disparate Impact Ratio": 0.837
+      "Size": 180,
+      "Default Rate": "23.9% (43/180)",
+      "Decline Rate": "45.0% (81/180)",
+      "FPR (Wrongly Declined)": "33.6% (46/137)",
+      "FNR (Missed Defaults)": "18.6% (8/43)",
+      "Disparate Impact Ratio": 0.846
     },
     {
       "Group": "North East",
-      "Count": 81,
-      "Approval Rate": 0.383,
-      "Wrongly Declined (FPR)": 0.492,
-      "Defaults Caught (TPR)": 0.955,
-      "Disparate Impact Ratio": 0.649
+      "Size": 81,
+      "Default Rate": "27.2% (22/81)",
+      "Decline Rate": "54.3% (44/81)",
+      "FPR (Wrongly Declined)": "39.0% (23/59)",
+      "FNR (Missed Defaults)": "4.5% (1/22)",
+      "Disparate Impact Ratio": 0.702
     },
     {
       "Group": "North West",
-      "Count": 142,
-      "Approval Rate": 0.528,
-      "Wrongly Declined (FPR)": 0.376,
-      "Defaults Caught (TPR)": 0.92,
-      "Disparate Impact Ratio": 0.895
+      "Size": 142,
+      "Default Rate": "17.6% (25/142)",
+      "Decline Rate": "42.3% (60/142)",
+      "FPR (Wrongly Declined)": "33.3% (39/117)",
+      "FNR (Missed Defaults)": "16.0% (4/25)",
+      "Disparate Impact Ratio": 0.888
     },
     {
       "Group": "Northern Ireland",
-      "Count": 24,
-      "Approval Rate": 0.542,
-      "Wrongly Declined (FPR)": 0.294,
-      "Defaults Caught (TPR)": 0.857,
-      "Disparate Impact Ratio": 0.919
+      "Size": 24,
+      "Default Rate": "29.2% (7/24)",
+      "Decline Rate": "41.7% (10/24)",
+      "FPR (Wrongly Declined)": "23.5% (4/17)",
+      "FNR (Missed Defaults)": "14.3% (1/7)",
+      "Disparate Impact Ratio": 0.897
     },
     {
       "Group": "Scotland",
-      "Count": 118,
-      "Approval Rate": 0.407,
-      "Wrongly Declined (FPR)": 0.495,
-      "Defaults Caught (TPR)": 0.96,
-      "Disparate Impact Ratio": 0.69
+      "Size": 118,
+      "Default Rate": "21.2% (25/118)",
+      "Decline Rate": "50.8% (60/118)",
+      "FPR (Wrongly Declined)": "40.9% (38/93)",
+      "FNR (Missed Defaults)": "12.0% (3/25)",
+      "Disparate Impact Ratio": 0.756
     },
     {
       "Group": "South East",
-      "Count": 202,
-      "Approval Rate": 0.49,
-      "Wrongly Declined (FPR)": 0.361,
-      "Defaults Caught (TPR)": 0.797,
-      "Disparate Impact Ratio": 0.831
+      "Size": 202,
+      "Default Rate": "34.2% (69/202)",
+      "Decline Rate": "45.0% (91/202)",
+      "FPR (Wrongly Declined)": "29.3% (39/133)",
+      "FNR (Missed Defaults)": "24.6% (17/69)",
+      "Disparate Impact Ratio": 0.845
     },
     {
       "Group": "South West",
-      "Count": 103,
-      "Approval Rate": 0.563,
-      "Wrongly Declined (FPR)": 0.329,
-      "Defaults Caught (TPR)": 0.792,
-      "Disparate Impact Ratio": 0.954
+      "Size": 103,
+      "Default Rate": "23.3% (24/103)",
+      "Decline Rate": "35.9% (37/103)",
+      "FPR (Wrongly Declined)": "24.1% (19/79)",
+      "FNR (Missed Defaults)": "25.0% (6/24)",
+      "Disparate Impact Ratio": 0.985
     },
     {
       "Group": "Wales",
-      "Count": 54,
-      "Approval Rate": 0.519,
-      "Wrongly Declined (FPR)": 0.286,
-      "Defaults Caught (TPR)": 0.842,
-      "Disparate Impact Ratio": 0.88
+      "Size": 54,
+      "Default Rate": "35.2% (19/54)",
+      "Decline Rate": "42.6% (23/54)",
+      "FPR (Wrongly Declined)": "22.9% (8/35)",
+      "FNR (Missed Defaults)": "21.1% (4/19)",
+      "Disparate Impact Ratio": 0.883
     },
     {
       "Group": "Yorkshire",
-      "Count": 113,
-      "Approval Rate": 0.451,
-      "Wrongly Declined (FPR)": 0.422,
-      "Defaults Caught (TPR)": 0.9,
-      "Disparate Impact Ratio": 0.764
+      "Size": 113,
+      "Default Rate": "26.5% (30/113)",
+      "Decline Rate": "52.2% (59/113)",
+      "FPR (Wrongly Declined)": "38.6% (32/83)",
+      "FNR (Missed Defaults)": "10.0% (3/30)",
+      "Disparate Impact Ratio": 0.735
     }
-  ]
+  ],
+  "bias_mitigation_comparison": [
+    {
+      "Stage": "Before Mitigation (Raw Features)",
+      "Test ROC-AUC": 0.8305,
+      "Test Recall": 0.8078,
+      "Min Residency Disparate Impact": 0.889,
+      "80% Rule Compliant": "Yes"
+    },
+    {
+      "Stage": "After Mitigation (Sensitive Attributes Neutralized)",
+      "Test ROC-AUC": 0.831,
+      "Test Recall": 0.8078,
+      "Min Residency Disparate Impact": 0.9,
+      "80% Rule Compliant": "Yes"
+    }
+  ],
+  "threshold_sweep": {
+    "0.10": {
+      "approval_rate": 0.062,
+      "default_recall": 0.99,
+      "false_positive_rate": 0.919,
+      "min_disparate_impact": 0.145
+    },
+    "0.15": {
+      "approval_rate": 0.168,
+      "default_recall": 0.984,
+      "false_positive_rate": 0.781,
+      "min_disparate_impact": 0.671
+    },
+    "0.20": {
+      "approval_rate": 0.257,
+      "default_recall": 0.967,
+      "false_positive_rate": 0.666,
+      "min_disparate_impact": 0.74
+    },
+    "0.25": {
+      "approval_rate": 0.352,
+      "default_recall": 0.945,
+      "false_positive_rate": 0.546,
+      "min_disparate_impact": 0.781
+    },
+    "0.30": {
+      "approval_rate": 0.421,
+      "default_recall": 0.893,
+      "false_positive_rate": 0.471,
+      "min_disparate_impact": 0.817
+    },
+    "0.35": {
+      "approval_rate": 0.502,
+      "default_recall": 0.85,
+      "false_positive_rate": 0.376,
+      "min_disparate_impact": 0.849
+    },
+    "0.40": {
+      "approval_rate": 0.559,
+      "default_recall": 0.808,
+      "false_positive_rate": 0.315,
+      "min_disparate_impact": 0.889
+    },
+    "0.45": {
+      "approval_rate": 0.605,
+      "default_recall": 0.765,
+      "false_positive_rate": 0.268,
+      "min_disparate_impact": 0.87
+    },
+    "0.50": {
+      "approval_rate": 0.667,
+      "default_recall": 0.691,
+      "false_positive_rate": 0.211,
+      "min_disparate_impact": 0.915
+    },
+    "0.55": {
+      "approval_rate": 0.724,
+      "default_recall": 0.629,
+      "false_positive_rate": 0.155,
+      "min_disparate_impact": 0.941
+    },
+    "0.60": {
+      "approval_rate": 0.766,
+      "default_recall": 0.577,
+      "false_positive_rate": 0.116,
+      "min_disparate_impact": 0.947
+    },
+    "0.65": {
+      "approval_rate": 0.793,
+      "default_recall": 0.537,
+      "false_positive_rate": 0.093,
+      "min_disparate_impact": 0.961
+    },
+    "0.70": {
+      "approval_rate": 0.827,
+      "default_recall": 0.482,
+      "false_positive_rate": 0.067,
+      "min_disparate_impact": 0.979
+    },
+    "0.75": {
+      "approval_rate": 0.863,
+      "default_recall": 0.397,
+      "false_positive_rate": 0.048,
+      "min_disparate_impact": 0.977
+    },
+    "0.80": {
+      "approval_rate": 0.906,
+      "default_recall": 0.277,
+      "false_positive_rate": 0.031,
+      "min_disparate_impact": 0.984
+    }
+  }
 }
