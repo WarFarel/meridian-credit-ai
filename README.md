@@ -141,5 +141,12 @@ while test_pipeline.py acts as an automated release gate blocking deployment if 
    <img width="1911" height="436" alt="{00D084E4-7F8D-4E4A-B318-DE89EB439664}" src="https://github.com/user-attachments/assets/c3ab2983-f760-4cb9-af82-53830286d389" />
 
 
+# 8. Engineering Decision Log and External Libraries 
 
+Table 4 : Engineering Decision Log
+
+<img width="701" height="1027" alt="{C62E4C1F-7FFA-4D56-AAA0-8089111260E4}" src="https://github.com/user-attachments/assets/4dd1cdcc-35b9-46dd-bed2-86fca0b5eab5" />
+
+
+External Libraries Declaration: Built using Python, scikit-learn, shap, pandas, numpy, joblib, and gradio. All modelling decisions, fairness audits, and verification tests were executed and validated locally against the project dataset.
 
