@@ -68,5 +68,10 @@ Table 2: Impact of Design Constraints
 
 # 4. Explainability: Why SHAP Over LIME & Dual Audiences
 
+I have chosen SHAP (shap.TreeExplainer) instead of the LIMe for both the individual underwriting explenations and the overall feature checks that are included. TreeExplainer gives the exact feature calculations from the RandomForest tree splits, this means that the baseline risk plus all features scores always will equal the exact model predictions. In comparison, LIME relies on the random local sampl;ing which can give the slightly different top reasons if it is run twice within the same app. This is unsafe in regulated consumer lending. Additionally the TreeExplainer runsi in millisenocs where as LIME requires hundreds of guesses per person and would threaten the 200ms latency limits. Globally, all top-10 SHAP features—led by net_monthly_disposable_gbp (0.0687), affordability_ratio (0.0654), and expense_to_income_ratio (0.0416) ranked consistently across 3/3 random background subsamples.
 
 
+In order to meet both the internal audits standards and customer clarity rules. app.py does seperate the explanation for the two different audiences. Underwriters have the visible class-1 impacts relative to the training baseline of the expected_value, a horizontal SHAP bar chart and a stability check testing each top feature under +- 1% changes to annual_income_gbp and monthly_expenses_gbp, and a clear note that SHAP shows how the model weighted correlated inputs rather than having the real-world causes proven. Applicants never see the raw probabilities or cuttofs as well as internal variable names. Instead they get the plain-English decline reasons and a live counterfactuialk check showing the smallest change that would be needed to qualify for the loand and and instruction on requesting the humand review within the 30 days or fixing innacurate data.
+
+
+# 5. Held-Out Test Evaluation and Error Analysis
