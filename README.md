@@ -85,3 +85,31 @@ Reviewing the individual mistakes that have been saved within the demo_error_cas
 - False Positive Example - The Applicant had permament employement and zero late payements, but requested £12400 over short-term 12 months. Because monthly expenseses plus loan repayements exceeded monthly income, the model flagged severe short-term affordability stress even though the borrower repaid on schedule which whos why human review and bank-statements will have to play crucial role in verification for the edge cases.
 
 # 6.Regulatory Governance, Fairness Audit & Deployment Monitoring
+
+Meridian Credit is built to comply with the UK and EU rules within the automated credit decisions. Under Annex III section 5(b) and Article 86 of the EU AI Act, Credit scoring is treated as high-risk AI requrinig documented risk controls, humand oversight via borderline escalation and clear explanations of the key decisions drivers. Under the FCA Consumenrs Duty (PRIN 2A) and CONC 5.2A, pre-loan affordability ratios prevent foreseeable harm from unafforedable borrowing and decline notices explain decision in plain language, while UK GDPR Article 22 and the UK Equality act 2010 are met through 30-Day human appeal rights, data correction channels and a subgroup fairness check against the four fifths Disparate Impact benchmarks.
+
+Across residency_status all groups pass the 0.80 four-fifths rule (UK Citizen: 1.000, Visa Holder: 0.966, Settled Status: 0.889). Across region seven of ten UK regions pass (0.845 to 1.000), while Scotland (0.756), Yorkshire (0.735), and North East (0.702) fall slightly below 0.80 due to correlated regional income and expense distributions rather than direct regional weighting. Neutralising sensitive attributes (Bias Mitigation Comparison) preserves identical ROC-AUC (0.8310) and Recall (0.8078) while lifting minimum residency Disparate Impact to 0.900.
+
+
+Table 3A : Disaggregated Subgroup Fairness Audit - Residency Status
+
+
+<img width="729" height="413" alt="{0B7D6E13-BEC1-40E9-AD67-0785B87CB43B}" src="https://github.com/user-attachments/assets/011bb61b-b4ca-4402-b566-85eb92b9a2e9" />
+
+
+Table 3B : Disaggregated Subgroup Fairness Audit
+
+<img width="675" height="1053" alt="{AE8F3E1D-C97F-4481-8F38-217A2A450B9E}" src="https://github.com/user-attachments/assets/87162bcc-663d-4252-b0c4-ecaed86f03d8" />
+
+
+Table 3C : Attribute-Neutralised Bias Mitigation Comparison
+
+
+<img width="585" height="405" alt="{E68DEBA8-C2D4-46D7-B12E-D72BCC09D2A6}" src="https://github.com/user-attachments/assets/59e7c6ce-06a9-41cd-a4fa-e7c0f5828e68" />
+
+
+
+# Model Card, Deployement And Post Deployement Monitoring
+
+The saved model is constrained RandomForestClassifier intented solely for pre-origantion decision support on UK secure personal loans and out of scope for fully automated rejections without human appeal.
+while test_pipeline.py acts as an automated release gate blocking deployment if recall drops below 0.80 or latency exceeds 200 ms. In production monitoring tracks Population Stability Index (currently PSI = 0.0345  well below the 0.20 drift alert threshold)  weekly approval and human-escalation rates (55.9% baseline approval at 0.40), and quarterly subgroup fairness re-audits as 24-month repayment outcomes mature, with instant rollback to prior .joblib versions if drift alerts trigger.
