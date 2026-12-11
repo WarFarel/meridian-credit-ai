@@ -75,3 +75,13 @@ In order to meet both the internal audits standards and customer clarity rules. 
 
 
 # 5. Held-Out Test Evaluation and Error Analysis
+
+When tested once on the %20 of the unseen test set ( N = 1200), the production model has recorded 612 True Negatrive (Approved Borrowers who Repaid) and 281 False Positives (Declined Borrowers who would have repaid) 59 False Negatives ( Approved Borrowers who defaulted) and 248 True Positives (Declined Borrowers who have been defaulted) giving a held out default recall of 0.8078 or %80.78 and a false positive rate of 0.3147 or %31.47 
+
+Reviewing the individual mistakes that have been saved within the demo_error_cases does highlight two different realistic edge cases.
+
+- False Negative Example - This UK Citizen had been in a permament employement, 26.3 years at their address, and requested a modest £2000 in loan over 48 months, despite 2 past late payements, their long job and address stability kept their score just below the 0.40 cuttoff pointing to unobservable post-loan income or life shock.
+
+- False Positive Example - The Applicant had permament employement and zero late payements, but requested £12400 over short-term 12 months. Because monthly expenseses plus loan repayements exceeded monthly income, the model flagged severe short-term affordability stress even though the borrower repaid on schedule which whos why human review and bank-statements will have to play crucial role in verification for the edge cases.
+
+# 6.Regulatory Governance, Fairness Audit & Deployment Monitoring
