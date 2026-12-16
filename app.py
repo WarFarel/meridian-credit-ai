@@ -315,16 +315,42 @@ with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
             reset_btn.add(inputs + [tech_box, shap_out, shap_plot, notice_out])
             submit_btn.click(fn=check_application, inputs=inputs, outputs=[tech_box, shap_out, shap_plot, notice_out])
 
-            gr.Examples(
-                label="Demo Scenarios (1. Clean Approval | 2. High-Risk Decline | 3. Edge Case | 4. False Positive APP-004472)",
-                inputs=inputs,
-                examples=[
-                    ["UK Citizen", 1, "Midlands", "Permanent", 48, 42000, 1100, "Mortgage", 5.0, 2000, 3, 0, "All paid on time", "Yes", 6000, "500 GBP or more", 7500, 36, "Car", "No", "No", "Online"],
-                    ["Visa Holder", 2, "London", "Zero-hours", 4, 21000, 1450, "Renting", 0.5, 14000, 5, 3, "Past delays", "No", 0, "Overdrawn", 12000, 24, "Debt consolidation", "No", "Yes", "Broker"],
-                    ["UK Citizen", 0, "London", "Permanent", 34, 116480, 4570, "Mortgage", 8.5, 0, 3, 0, "Existing credits paid", "No", 0, "0 to 500 GBP", 19800, 48, "Business", "No", "No", "Online"],
-                    ["UK Citizen", 1, "North West", "Permanent", 86, 28680, 2510, "Renting", 1.8, 0, 5, 0, "Existing credits paid", "No", 0, "0 to 500 GBP", 12400, 12, "Medical", "No", "No", "Online"],
-                ],
-            )
+            fp = meta["demo_error_cases"]["false_positive_example"]
+fp_row = [
+    fp["residency_status"],
+    fp["num_dependents"],
+    fp["region"],
+    fp["employment_status"],
+    fp["months_in_current_job"],
+    fp["annual_income_gbp"],
+    fp["monthly_expenses_gbp"],
+    fp["housing_status"],
+    fp["years_at_current_address"],
+    fp["existing_debt_gbp"],
+    fp["num_existing_credit_lines"],
+    fp["num_late_payments_24m"],
+    fp["credit_history"],
+    fp["has_savings_account"],
+    fp["savings_balance_gbp"],
+    fp["checking_account_status"],
+    fp["loan_amount_gbp"],
+    fp["loan_term_months"],
+    fp["loan_purpose"],
+    fp["has_guarantor"],
+    fp["previous_application_declined"],
+    fp["application_channel"],
+]
+
+gr.Examples(
+    label="Demo Scenarios (1. Clean Approval | 2. High-Risk Decline | 3. Edge Case | 4. False Positive APP-004472)",
+    inputs=inputs,
+    examples=[
+        ["UK Citizen", 1, "Midlands", "Permanent", 48, 42000, 1100, "Mortgage", 5.0, 2000, 3, 0, "All paid on time", "Yes", 6000, "500 GBP or more", 7500, 36, "Car", "No", "No", "Online"],
+        ["Visa Holder", 2, "London", "Zero-hours", 4, 21000, 1450, "Renting", 0.5, 14000, 5, 3, "Past delays", "No", 0, "Overdrawn", 12000, 24, "Debt consolidation", "No", "Yes", "Broker"],
+        ["UK Citizen", 0, "London", "Permanent", 34, 116480, 4570, "Mortgage", 8.5, 0, 3, 0, "Existing credits paid", "No", 0, "0 to 500 GBP", 19800, 48, "Business", "No", "No", "Online"],
+        fp_row,
+    ],
+)
 
         with gr.Tab("2. Model, Constraints & Fairness Dashboard"):
             gr.Markdown("### A. 5-Fold Cross-Validation Model Benchmark (Same Folds)")
