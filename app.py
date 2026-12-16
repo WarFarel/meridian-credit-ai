@@ -316,12 +316,13 @@ with gr.Blocks(title="Meridian Credit Risk & Governance Portal") as demo:
             submit_btn.click(fn=check_application, inputs=inputs, outputs=[tech_box, shap_out, shap_plot, notice_out])
 
             gr.Examples(
-                label="Demo Scenarios (1. Clean Approval | 2. High-Risk Decline | 3. Edge Case)",
+                label="Demo Scenarios (1. Clean Approval | 2. High-Risk Decline | 3. Edge Case | 4. False Positive APP-004472)",
                 inputs=inputs,
                 examples=[
                     ["UK Citizen", 1, "Midlands", "Permanent", 48, 42000, 1100, "Mortgage", 5.0, 2000, 3, 0, "All paid on time", "Yes", 6000, "500 GBP or more", 7500, 36, "Car", "No", "No", "Online"],
                     ["Visa Holder", 2, "London", "Zero-hours", 4, 21000, 1450, "Renting", 0.5, 14000, 5, 3, "Past delays", "No", 0, "Overdrawn", 12000, 24, "Debt consolidation", "No", "Yes", "Broker"],
                     ["UK Citizen", 0, "London", "Permanent", 34, 116480, 4570, "Mortgage", 8.5, 0, 3, 0, "Existing credits paid", "No", 0, "0 to 500 GBP", 19800, 48, "Business", "No", "No", "Online"],
+                    ["UK Citizen", 1, "North West", "Permanent", 86, 28680, 2510, "Renting", 1.8, 0, 5, 0, "Existing credits paid", "No", 0, "0 to 500 GBP", 12400, 12, "Medical", "No", "No", "Online"],
                 ],
             )
 
